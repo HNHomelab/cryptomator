@@ -94,7 +94,8 @@ jobs:
             echo "- **Cryptomator-${VERSION}-x64.exe**: installer including WinFsp (use this one)"
             echo "- **Cryptomator-${VERSION}-x64.msi**: app only, for machines that already have WinFsp"
             echo
-            echo "Not code-signed: Windows SmartScreen will warn (More info → Run anyway). In-app update checks are disabled."
+            echo "Not code-signed: Windows SmartScreen will warn (More info → Run anyway)."
+            echo "The app notifies about new upstream versions but never installs them; update by syncing the fork and running a new release."
             echo
             echo '```'
             echo "SHA256"
