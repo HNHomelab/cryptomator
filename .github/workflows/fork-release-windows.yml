@@ -1,0 +1,112 @@
+name: "[fork] Release Windows x64"
+
+# Builds the Windows x64 installers of this fork and publishes them as a GitHub release.
+# The build itself is upstream's win-exe.yml, so build changes arrive with every upstream sync.
+# See FORK.md for the full sync & release procedure.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 1.19.7. Leave empty to use the version from pom.xml.'
+        required: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check-fork-patches:
+    name: Check fork patches are still in place
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check patches
+        run: |
+          ERRORS=0
+          if ! grep -qF 'if (false && !licenseHolder.isValidLicense())' src/main/java/org/cryptomator/ui/fxapp/FxApplicationStyle.java; then
+            echo "::error file=src/main/java/org/cryptomator/ui/fxapp/FxApplicationStyle.java::Theme unlock patch is missing (the light theme would be forced without a license)."
+            ERRORS=1
+          fi
+          if grep -F 'fx:id="themeChoiceBox"' src/main/resources/fxml/preferences_interface.fxml | grep -qF 'disable='; then
+            echo "::error file=src/main/resources/fxml/preferences_interface.fxml::The theme ChoiceBox is disabled again (disable= attribute is back)."
+            ERRORS=1
+          fi
+          if ! grep -qF 'return true || Boolean.getBoolean(DISABLE_UPDATE_CHECK_PROP_NAME)' src/main/java/org/cryptomator/common/Environment.java; then
+            echo "::error file=src/main/java/org/cryptomator/common/Environment.java::Update check patch is missing (the app would check for and offer official updates)."
+            ERRORS=1
+          fi
+          if [ "$ERRORS" -ne 0 ]; then
+            echo "One or more fork patches got lost, probably while resolving a merge conflict. See FORK.md." >&2
+            exit 1
+          fi
+          echo "All fork patches present."
+
+  get-version:
+    uses: ./.github/workflows/get-version.yml
+    permissions:
+      contents: read
+    with:
+      version: ${{ inputs.version }}
+
+  build:
+    needs: [check-fork-patches, get-version]
+    uses: ./.github/workflows/win-exe.yml
+    permissions:
+      contents: read
+    with:
+      semVerNum: ${{ needs.get-version.outputs.semVerNum }}
+      revisionNum: ${{ needs.get-version.outputs.revNum }}
+      semVerSuffix: ${{ needs.get-version.outputs.semVerSuffix }}
+      sign: false
+      upload-to-draft: false
+
+  release:
+    name: Publish GitHub release
+    needs: [get-version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download installers
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.get-version.outputs.semVerStr }}
+          VERSION_SUFFIX: ${{ needs.get-version.outputs.semVerSuffix }}
+        run: |
+          TAG="${VERSION}-fork.${GITHUB_RUN_NUMBER}"
+          cd installers
+          ls -l
+          {
+            echo "Unofficial Windows x64 build of Cryptomator ${VERSION} from \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::9})."
+            echo
+            echo "- **Cryptomator-${VERSION}-x64.exe**: installer including WinFsp (use this one)"
+            echo "- **Cryptomator-${VERSION}-x64.msi**: app only, for machines that already have WinFsp"
+            echo
+            echo "Not code-signed: Windows SmartScreen will warn (More info → Run anyway). In-app update checks are disabled."
+            echo
+            echo '```'
+            echo "SHA256"
+            sha256sum *.exe *.msi
+            echo '```'
+          } > ../notes.md
+          PRERELEASE=()
+          if [ -n "${VERSION_SUFFIX}" ]; then
+            PRERELEASE=(--prerelease)
+          fi
+          gh release create "${TAG}" *.exe *.msi \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "Cryptomator ${VERSION} (fork build ${GITHUB_RUN_NUMBER})" \
+            --notes-file ../notes.md \
+            "${PRERELEASE[@]}"

@@ -1,0 +1,113 @@
+# About this fork
+
+This is a personal fork of [cryptomator/cryptomator](https://github.com/cryptomator/cryptomator).
+It follows upstream's stable `main` branch and adds a few small patches. Only the Windows x64 installers are built.
+
+## What is different from upstream
+
+All changed lines are tagged with `[fork]`. List them with:
+
+```sh
+git grep -n "\[fork\]"
+```
+
+| File | Change |
+|------|--------|
+| `src/main/java/org/cryptomator/ui/fxapp/FxApplicationStyle.java` | The selected theme (light/dark/automatic) is used even without a supporter certificate (`if (false && ...)`). |
+| `src/main/resources/fxml/preferences_interface.fxml` | The theme drop-down is always enabled and the "unlock themes" link is hidden. |
+| `src/main/java/org/cryptomator/common/Environment.java` | `disableUpdateCheck()` always returns `true`: no update checks, no update reminders, no Updates tab, no in-app updater. The `-Dcryptomator.disableUpdateCheck=false` line in `win-exe.yml` is deliberately left as upstream has it; the Java patch overrides it. |
+| `.github/workflows/win-exe.yml` | The two GPG signing steps are skipped (`if: false`) because upstream's release key isn't available here. |
+| `.github/workflows/fork-release-windows.yml` | New: builds the Windows x64 installers and publishes a GitHub release. |
+| `FORK.md` | New: this file. |
+
+Branches:
+
+- `main`: upstream `main` (stable releases) plus the patches above. Releases are built from this branch, and it is the fork's default branch.
+- `develop`: unpatched copy of upstream's development branch. Not used for builds.
+
+## One-time setup on a new machine
+
+```sh
+git clone https://github.com/HNHomelab/cryptomator.git
+cd cryptomator
+git remote add upstream https://github.com/cryptomator/cryptomator.git
+```
+
+## Updating from upstream
+
+When upstream publishes a new release (see https://github.com/cryptomator/cryptomator/releases):
+
+```sh
+git switch main
+git fetch upstream
+git merge upstream/main
+# if there are conflicts, see "Resolving merge conflicts" below
+git grep -n "\[fork\]"      # all patches still present?
+git push origin main
+```
+
+Always **merge**; don't rebase. Merging never rewrites history that has already been pushed, and each conflict only has to be solved once.
+
+The **Sync fork** button on GitHub does the same merge and is fine to use when it reports no conflicts. If it reports conflicts, **never click "Discard commits"**, because that deletes the fork's patches. Do the merge locally with the commands above instead.
+
+### Resolving merge conflicts
+
+Conflicts can only occur in the four upstream files the fork patches, and only when upstream edited the same lines.
+For each conflicted file, keep upstream's new version and apply the fork's change to it again:
+
+1. `git status` lists the conflicted files.
+2. Open each one and find the `<<<<<<<`, `=======`, and `>>>>>>>` markers. The part above `=======` is the fork's version, the part below is upstream's.
+3. Keep upstream's code and redo the fork change:
+   - **FxApplicationStyle.java**: find the `if` that forces the light theme when `licenseHolder.isValidLicense()` is false, and make it never true. Prefix the condition with `false && ` and keep the `// [fork]` comment.
+   - **preferences_interface.fxml**: remove the `disable="${!controller.licenseHolder.validLicense}"` attribute from `themeChoiceBox`, and set the "unlockThemes" hyperlink to `visible="false" managed="false"`.
+   - **Environment.java**: make `disableUpdateCheck()` return `true || <upstream's expression>` and keep the `// [fork]` comment.
+   - **win-exe.yml**: on the steps named "Create detached GPG signature ...", add `if: false # [fork] ...`. Take everything else from upstream.
+4. Delete the conflict markers, then:
+   ```sh
+   git add <the files>
+   git commit             # finishes the merge
+   git grep -n "\[fork\]"
+   git push origin main
+   ```
+
+If upstream rewrites one of these areas, the description in the table above tells you what to achieve.
+The release workflow checks the patches in its first job and stops with an error if one is missing.
+
+If a merge goes wrong, `git merge --abort` returns you to the state before the merge.
+
+## Making a release
+
+1. Open the fork on GitHub: **Actions** → **[fork] Release Windows x64** → **Run workflow**.
+2. Choose branch `main` and leave the version empty (it's taken from `pom.xml`). Click **Run workflow**.
+3. After about 20–30 minutes, a release named `Cryptomator <version> (fork build N)` appears under **Releases**, with:
+   - `Cryptomator-<version>-x64.exe`: the installer to use; it includes WinFsp.
+   - `Cryptomator-<version>-x64.msi`: app only.
+
+Or from a terminal: `gh workflow run fork-release-windows.yml --ref main -R HNHomelab/cryptomator`
+
+The installers aren't code-signed, so Windows SmartScreen will warn. Click **More info** → **Run anyway**.
+
+The repository is public, so its releases can be downloaded by anyone.
+
+## Installing
+
+- **First time, switching from the official app:** uninstall the official Cryptomator under *Settings → Apps*, then run the fork's `.exe`.
+  Vaults, settings and saved passwords are kept, because they live outside the install folder (`%APPDATA%\Cryptomator`).
+- **Later updates:** run the newer fork `.exe`. It upgrades the installed version in place.
+- Pick the theme under *Preferences → Interface → Theme*.
+
+The app never checks for updates itself (the Updates tab is gone). Check upstream's releases now and then, then sync and release as described above.
+
+## Upstream GitHub workflows
+
+Upstream's own workflows (signing, macOS/Linux builds, scheduled jobs, ...) need upstream's secrets and would fail here, so they're disabled in **Actions** for this fork.
+Do not delete them: `fork-release-windows.yml` calls `win-exe.yml` and `get-version.yml`, which keep working while disabled.
+
+Workflows that upstream adds later are enabled automatically. After a sync, check the Actions tab, or run:
+
+```sh
+gh workflow list --all -R HNHomelab/cryptomator
+gh workflow disable "<workflow name>" -R HNHomelab/cryptomator
+```
+
+Keep **[fork] Release Windows x64** enabled.
