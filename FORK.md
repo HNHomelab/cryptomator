@@ -18,7 +18,9 @@ git grep -n "\[fork\]"
 | `src/main/java/org/cryptomator/updater/UpdateChecker.java` | Update checks only *notify*. The app still checks upstream for new versions and shows "update available", but the update button just opens cryptomator.org/downloads in the browser. Upstream's auto-installer (`cryptomator.updateMechanism`, coming in 1.20) is never used, so an official build can't replace this one. |
 | `.github/workflows/win-exe.yml` | The two GPG signing steps are skipped (`if: false`) because upstream's release key isn't available here. |
 | `.github/workflows/fork-release-windows.yml` | New: builds the Windows x64 installers and publishes a GitHub release. |
+| `.github/fork/check-patches.sh` | New: checks that all patches above are still in place (run by the release workflow; also runnable locally). |
 | `FORK.md` | New: this file. |
+| `CLAUDE.md` | New: step-by-step update instructions for Claude Code, which can do the whole sync, merge and release for you. |
 
 Branches:
 
@@ -71,7 +73,7 @@ For each conflicted file, keep upstream's new version and apply the fork's chang
    ```
 
 If upstream rewrites one of these areas, the description in the table above tells you what to achieve.
-The release workflow checks the patches in its first job and stops with an error if one is missing.
+`bash .github/fork/check-patches.sh` checks that all patches are in place. The release workflow runs it first and stops with an error if one is missing.
 
 If a merge goes wrong, `git merge --abort` returns you to the state before the merge.
 

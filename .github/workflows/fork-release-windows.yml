@@ -27,26 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check patches
-        run: |
-          ERRORS=0
-          if ! grep -qF 'if (false && !licenseHolder.isValidLicense())' src/main/java/org/cryptomator/ui/fxapp/FxApplicationStyle.java; then
-            echo "::error file=src/main/java/org/cryptomator/ui/fxapp/FxApplicationStyle.java::Theme unlock patch is missing (the light theme would be forced without a license)."
-            ERRORS=1
-          fi
-          if grep -F 'fx:id="themeChoiceBox"' src/main/resources/fxml/preferences_interface.fxml | grep -qF 'disable='; then
-            echo "::error file=src/main/resources/fxml/preferences_interface.fxml::The theme ChoiceBox is disabled again (disable= attribute is back)."
-            ERRORS=1
-          fi
-          # Only the notify-only FallbackUpdateMechanism may be used; UpdateMechanism.get() would pick upstream's auto-installer
-          if grep -rnF --include=*.java 'UpdateMechanism.get(' src/main/java; then
-            echo "::error file=src/main/java/org/cryptomator/updater/UpdateChecker.java::Notify-only update patch is missing (the app could install official builds over this one)."
-            ERRORS=1
-          fi
-          if [ "$ERRORS" -ne 0 ]; then
-            echo "One or more fork patches got lost, probably while resolving a merge conflict. See FORK.md." >&2
-            exit 1
-          fi
-          echo "All fork patches present."
+        run: bash .github/fork/check-patches.sh
 
   get-version:
     uses: ./.github/workflows/get-version.yml
