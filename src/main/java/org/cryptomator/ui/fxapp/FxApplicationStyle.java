@@ -81,7 +81,7 @@ public class FxApplicationStyle {
 	}
 
 	private void applyTheme(UiTheme uiTheme) {
-		if (!licenseHolder.isValidLicense()) {
+		if (false && !licenseHolder.isValidLicense()) { // [fork] themes unlocked: never force the light theme
 			loadAndApplyLightTheme();
 		} else {
 			switch (uiTheme) {
