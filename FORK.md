@@ -15,7 +15,7 @@ git grep -n "\[fork\]"
 |------|--------|
 | `src/main/java/org/cryptomator/ui/fxapp/FxApplicationStyle.java` | The selected theme (light/dark/automatic) is used even without a supporter certificate (`if (false && ...)`). |
 | `src/main/resources/fxml/preferences_interface.fxml` | The theme drop-down is always enabled and the "unlock themes" link is hidden. |
-| `src/main/java/org/cryptomator/common/Environment.java` | `disableUpdateCheck()` always returns `true`: no update checks, no update reminders, no Updates tab, no in-app updater. The `-Dcryptomator.disableUpdateCheck=false` line in `win-exe.yml` is deliberately left as upstream has it; the Java patch overrides it. |
+| `src/main/java/org/cryptomator/updater/UpdateChecker.java` | Update checks only *notify*. The app still checks upstream for new versions and shows "update available", but the update button just opens cryptomator.org/downloads in the browser. Upstream's auto-installer (`cryptomator.updateMechanism`, coming in 1.20) is never used, so an official build can't replace this one. |
 | `.github/workflows/win-exe.yml` | The two GPG signing steps are skipped (`if: false`) because upstream's release key isn't available here. |
 | `.github/workflows/fork-release-windows.yml` | New: builds the Windows x64 installers and publishes a GitHub release. |
 | `FORK.md` | New: this file. |
@@ -60,7 +60,7 @@ For each conflicted file, keep upstream's new version and apply the fork's chang
 3. Keep upstream's code and redo the fork change:
    - **FxApplicationStyle.java**: find the `if` that forces the light theme when `licenseHolder.isValidLicense()` is false, and make it never true. Prefix the condition with `false && ` and keep the `// [fork]` comment.
    - **preferences_interface.fxml**: remove the `disable="${!controller.licenseHolder.validLicense}"` attribute from `themeChoiceBox`, and set the "unlockThemes" hyperlink to `visible="false" managed="false"`.
-   - **Environment.java**: make `disableUpdateCheck()` return `true || <upstream's expression>` and keep the `// [fork]` comment.
+   - **UpdateChecker.java**: wherever `updateMechanism` is set from `UpdateMechanism.get()`, use `fallbackUpdateMechanism` instead. Keep the `// [fork]` comment. No `UpdateMechanism.get(` may remain in `src/main/java`.
    - **win-exe.yml**: on the steps named "Create detached GPG signature ...", add `if: false # [fork] ...`. Take everything else from upstream.
 4. Delete the conflict markers, then:
    ```sh
@@ -96,7 +96,9 @@ The repository is public, so its releases can be downloaded by anyone.
 - **Later updates:** run the newer fork `.exe`. It upgrades the installed version in place.
 - Pick the theme under *Preferences → Interface → Theme*.
 
-The app never checks for updates itself (the Updates tab is gone). Check upstream's releases now and then, then sync and release as described above.
+To be told about new upstream versions, enable *Preferences → Updates → Check for updates automatically*.
+When upstream releases a new version, the app shows "update available". **Don't install the official download**: it doesn't have the fork's changes.
+Sync and release as described above, then install the fork build.
 
 ## Upstream GitHub workflows
 

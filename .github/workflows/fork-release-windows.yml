@@ -37,8 +37,9 @@ jobs:
             echo "::error file=src/main/resources/fxml/preferences_interface.fxml::The theme ChoiceBox is disabled again (disable= attribute is back)."
             ERRORS=1
           fi
-          if ! grep -qF 'return true || Boolean.getBoolean(DISABLE_UPDATE_CHECK_PROP_NAME)' src/main/java/org/cryptomator/common/Environment.java; then
-            echo "::error file=src/main/java/org/cryptomator/common/Environment.java::Update check patch is missing (the app would check for and offer official updates)."
+          # Only the notify-only FallbackUpdateMechanism may be used; UpdateMechanism.get() would pick upstream's auto-installer
+          if grep -rnF --include=*.java 'UpdateMechanism.get(' src/main/java; then
+            echo "::error file=src/main/java/org/cryptomator/updater/UpdateChecker.java::Notify-only update patch is missing (the app could install official builds over this one)."
             ERRORS=1
           fi
           if [ "$ERRORS" -ne 0 ]; then

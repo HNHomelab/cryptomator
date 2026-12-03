@@ -63,7 +63,7 @@ public class UpdateChecker extends ScheduledService<UpdateInfo<?>> {
 		if (currentVersion != null && currentVersion.equals(lastAttemptedBy)) {
 			this.updateMechanism = fallbackUpdateMechanism; // immediately use fallback mechanism
 		} else {
-			this.updateMechanism = UpdateMechanism.get().orElse(fallbackUpdateMechanism);
+			this.updateMechanism = fallbackUpdateMechanism; // [fork] notify only (opens download page), never the auto-installer named by cryptomator.updateMechanism
 		}
 
 		setExecutor(Executors.newVirtualThreadPerTaskExecutor());
