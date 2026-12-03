@@ -101,7 +101,12 @@ The app never checks for updates itself (the Updates tab is gone). Check upstrea
 ## Upstream GitHub workflows
 
 Upstream's own workflows (signing, macOS/Linux builds, scheduled jobs, ...) need upstream's secrets and would fail here, so they're disabled in **Actions** for this fork.
-Do not delete them: `fork-release-windows.yml` calls `win-exe.yml` and `get-version.yml`, which keep working while disabled.
+Only **[fork] Release Windows x64** and **Parse and Validate a version string or tag** are enabled. The second one only runs when the release workflow calls it.
+
+Don't delete the disabled workflow files. The release workflow calls `win-exe.yml` ("Build Windows Installer"), and a disabled workflow can still be called by another workflow.
+If a release ever fails with an error saying that workflow is disabled, re-enable it:
+`gh workflow enable "Build Windows Installer" -R HNHomelab/cryptomator`.
+The only side effect is a failing scheduled run once a month.
 
 Workflows that upstream adds later are enabled automatically. After a sync, check the Actions tab, or run:
 
@@ -109,5 +114,3 @@ Workflows that upstream adds later are enabled automatically. After a sync, chec
 gh workflow list --all -R HNHomelab/cryptomator
 gh workflow disable "<workflow name>" -R HNHomelab/cryptomator
 ```
-
-Keep **[fork] Release Windows x64** enabled.
