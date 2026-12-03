@@ -151,7 +151,7 @@ public class Environment {
 	}
 
 	public boolean disableUpdateCheck() {
-		return Boolean.getBoolean(DISABLE_UPDATE_CHECK_PROP_NAME);
+		return true || Boolean.getBoolean(DISABLE_UPDATE_CHECK_PROP_NAME); // [fork] no in-app update checks or updates
 	}
 
 	public String getLicenseChainRequiredCn() {
